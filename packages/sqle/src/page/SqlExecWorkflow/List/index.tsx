@@ -345,6 +345,9 @@ const SqlExecWorkflowList: React.FC = () => {
           onRow={(record) => {
             return {
               onClick() {
+                if (window.getSelection()?.toString()) {
+                  return;
+                }
                 navigate(ROUTE_PATHS.SQLE.SQL_EXEC_WORKFLOW.detail, {
                   params: {
                     workflowId: record.workflow_id ?? '',
