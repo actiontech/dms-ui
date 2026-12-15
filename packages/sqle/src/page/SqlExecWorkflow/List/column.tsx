@@ -1,4 +1,4 @@
-import { CustomAvatar, BasicTag } from '@actiontech/dms-kit';
+import { CustomAvatar, BasicTag, CopyIcon } from '@actiontech/dms-kit';
 import { BasicTypographyEllipsis } from '@actiontech/shared';
 import { IWorkflowDetailResV1 } from '@actiontech/shared/lib/api/sqle/service/common';
 import {
@@ -65,6 +65,7 @@ export const SqlExecWorkflowListColumn: (
           <TableColumnWithIconStyleWrapper>
             <BriefcaseFilled width={14} height={14} />
             <span>{id}</span>
+            {id ? <CopyIcon text={String(id)} /> : null}
           </TableColumnWithIconStyleWrapper>
         );
       },
