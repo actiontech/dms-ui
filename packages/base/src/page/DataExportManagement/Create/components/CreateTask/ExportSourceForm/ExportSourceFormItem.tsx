@@ -39,6 +39,8 @@ const ExportSourceFormItem: React.FC<
   } = useDbService();
 
   const dbServiceID = Form.useWatch('dbService', sourceForm);
+  const dbType = Form.useWatch('dbType', sourceForm);
+  const isRedisDb = dbType === 'Redis';
   const dbServiceName = useMemo(() => {
     const name = dbServiceList.find((v) => v.id === dbServiceID)?.name;
     return name;
@@ -57,7 +59,12 @@ const ExportSourceFormItem: React.FC<
         `${name}_${dayjs().format('YYYYMMDDhhmmss')}`
       );
     }
-    sourceForm.setFieldValue('dbType', getServiceDbType(id));
+    const nextDbType = getServiceDbType(id);
+    sourceForm.setFieldValue('dbType', nextDbType);
+    // Redis 逻辑库不走 schema；切换时清空以免误带旧库名
+    if (nextDbType === 'Redis') {
+      sourceForm.setFieldValue('schema', undefined);
+    }
   };
   useEffect(() => {
     updateDbServiceList({
@@ -196,17 +203,22 @@ const ExportSourceFormItem: React.FC<
           </div>
         }
         name="schema"
-        className="has-required-style"
-        rules={[
-          {
-            required: true,
-            message: t('common.form.placeholder.select', {
-              name: t('dmsDataExport.create.form.source.schema')
-            })
-          }
-        ]}
+        className={isRedisDb ? undefined : 'has-required-style'}
+        rules={
+          isRedisDb
+            ? undefined
+            : [
+                {
+                  required: true,
+                  message: t('common.form.placeholder.select', {
+                    name: t('dmsDataExport.create.form.source.schema')
+                  })
+                }
+              ]
+        }
       >
         <BasicSelect
+          allowClear={isRedisDb}
           placeholder={t('common.form.placeholder.select', {
             name: t('dmsDataExport.create.form.source.schema')
           })}
