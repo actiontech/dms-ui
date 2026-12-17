@@ -62,6 +62,19 @@ export const resolveExportSqlStatusI18nKey = (
 };
 
 /**
+ * 任务级失败原因（对齐 S2 §9.2.2）。
+ * - 取 export_fail_reason 原样展示，禁止本地改写语义
+ * - 空串才用 fallback
+ */
+export const resolveExportTaskFailReason = (params: {
+  exportFailReason?: string | null;
+  failedFallback: string;
+}): string => {
+  const reason = params.exportFailReason?.trim() ?? '';
+  return reason || params.failedFallback;
+};
+
+/**
  * 解析「导出结果」区展示文案。
  * - 成败只看 export_status，禁止用 export_result==="ok" 判成败
  * - failed 且有业务错误 → 原样；空才兜底

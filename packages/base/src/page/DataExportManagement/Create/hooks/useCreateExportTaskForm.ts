@@ -72,11 +72,17 @@ const useCreateExportTaskForm = () => {
     const exportFileType =
       methodValues.exportFileType === 'JSON' ? 'JSON' : 'CSV';
 
+    // Redis：逻辑库不以 database_name 为准，允许空 schema（S1 §11）
+    const databaseName =
+      sourceValues.dbType === 'Redis'
+        ? sourceValues.schema || ''
+        : sourceValues.schema;
+
     return DataExportTask.AddDataExportTask({
       project_uid: projectID,
       data_export_tasks: [
         {
-          database_name: sourceValues.schema,
+          database_name: databaseName,
           db_service_uid: sourceValues.dbService,
           export_sql: getSql(),
           export_file_type: exportFileType

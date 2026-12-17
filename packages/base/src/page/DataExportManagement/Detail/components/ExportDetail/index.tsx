@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WorkflowDetailExportResultStyleWrapper } from './style';
 import { SegmentedRowStyleWrapper } from '@actiontech/dms-kit';
@@ -11,6 +12,12 @@ import DataExportTask from '@actiontech/shared/lib/api/base/service/DataExportTa
 import { useCurrentProject } from '@actiontech/shared/lib/features';
 import { useBoolean } from 'ahooks';
 import { PanelCardOutlined } from '@actiontech/icons';
+import { Alert } from 'antd';
+import { GetDataExportTaskStatusEnum } from '@actiontech/shared/lib/api/base/service/common.enum';
+import {
+  resolveExportFailStageI18nKey,
+  resolveExportTaskFailReason
+} from '../../utils/exportFailDisplay';
 const OVERVIEW_TAB_KEY = 'OVERVIEW_TAB_KEY';
 const ExportDetail: React.FC = () => {
   const { t } = useTranslation();
@@ -46,6 +53,33 @@ const ExportDetail: React.FC = () => {
       finishDownloadSQLs();
     }
   };
+  const currentTaskFailNotice = useMemo(() => {
+    if (!curTaskID) {
+      return null;
+    }
+    const task = (taskInfos ?? []).find((item) => item.task_uid === curTaskID);
+    if (!task || task.status !== GetDataExportTaskStatusEnum.failed) {
+      return null;
+    }
+    const stageKey = resolveExportFailStageI18nKey(task.export_fail_stage);
+    const reason = resolveExportTaskFailReason({
+      exportFailReason: task.export_fail_reason,
+      failedFallback: t(
+        'dmsDataExport.detail.record.basicInfo.exportFailSummaryFallback'
+      )
+    });
+    const stageText = stageKey
+      ? `${t('dmsDataExport.detail.exportResult.overview.column.failStage')}${t(
+          stageKey
+        )}`
+      : '';
+    return {
+      message: t(
+        'dmsDataExport.detail.record.basicInfo.exportFailSummaryLabel'
+      ),
+      description: stageText ? `${stageText}\n${reason}` : reason
+    };
+  }, [curTaskID, t, taskInfos]);
   return (
     <WorkflowDetailExportResultStyleWrapper>
       <div className="export-result-title">
@@ -86,6 +120,24 @@ const ExportDetail: React.FC = () => {
           {t('dmsDataExport.detail.exportResult.taskDetail.downloadSQL')}
         </BasicButton>
       </SegmentedRowStyleWrapper>
+
+      {currentTaskFailNotice ? (
+        <Alert
+          style={{ margin: '0 12px 12px' }}
+          showIcon
+          type="error"
+          data-testid="export-task-fail-alert"
+          message={currentTaskFailNotice.message}
+          description={
+            <span
+              data-testid="export-task-fail-alert-reason"
+              style={{ whiteSpace: 'pre-wrap' }}
+            >
+              {currentTaskFailNotice.description}
+            </span>
+          }
+        />
+      ) : null}
 
       <EmptyBox if={!!curTaskID} defaultNode={<OverviewList />}>
         <ExportTaskList />

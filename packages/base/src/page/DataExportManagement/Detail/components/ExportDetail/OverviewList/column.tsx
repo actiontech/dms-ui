@@ -10,6 +10,50 @@ import dayjs from 'dayjs';
 import { GetDataExportTaskStatusEnum } from '@actiontech/shared/lib/api/base/service/common.enum';
 import { BasicToolTip } from '@actiontech/dms-kit';
 import { InfoCircleOutlined } from '@actiontech/icons';
+import { Typography } from 'antd';
+import {
+  resolveExportFailStageI18nKey,
+  resolveExportTaskFailReason
+} from '../../../utils/exportFailDisplay';
+
+const renderFailedTaskReason = (record: IGetDataExportTask) => {
+  const stageKey = resolveExportFailStageI18nKey(record.export_fail_stage);
+  const reason = resolveExportTaskFailReason({
+    exportFailReason: record.export_fail_reason,
+    failedFallback: t(
+      'dmsDataExport.detail.record.basicInfo.exportFailSummaryFallback'
+    )
+  });
+
+  return (
+    <div
+      className="export-task-fail-info"
+      data-testid="export-task-fail-info"
+      style={{ marginTop: 4, maxWidth: 420 }}
+    >
+      {stageKey ? (
+        <Typography.Paragraph
+          type="secondary"
+          style={{ marginBottom: 0, fontSize: 12 }}
+          data-testid="export-task-fail-stage"
+        >
+          {t('dmsDataExport.detail.exportResult.overview.column.failStage')}
+          {t(stageKey)}
+        </Typography.Paragraph>
+      ) : null}
+      <Typography.Paragraph
+        type="danger"
+        style={{ marginBottom: 0, fontSize: 12, whiteSpace: 'pre-wrap' }}
+        data-testid="export-task-fail-reason"
+        ellipsis={{ rows: 3, tooltip: reason }}
+      >
+        {t('dmsDataExport.detail.exportResult.overview.column.failReason')}
+        {reason}
+      </Typography.Paragraph>
+    </div>
+  );
+};
+
 export const OverviewListColumn: () => ActiontechTableColumn<
   IGetDataExportTask,
   unknown,
@@ -28,8 +72,14 @@ export const OverviewListColumn: () => ActiontechTableColumn<
       dataIndex: 'status',
       title: () =>
         t('dmsDataExport.detail.exportResult.overview.column.status'),
-      render: (status) => {
-        return <ExportTaskStatus status={status} />;
+      render: (status, record) => {
+        const isFailed = status === GetDataExportTaskStatusEnum.failed;
+        return (
+          <div>
+            <ExportTaskStatus status={status} />
+            {isFailed ? renderFailedTaskReason(record) : null}
+          </div>
+        );
       }
     },
     {
