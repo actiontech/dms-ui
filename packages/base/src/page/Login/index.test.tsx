@@ -479,6 +479,375 @@ describe('page/Login-ee', () => {
     });
   });
 
+  it('opens workbench with full page when target is /odc_query and does not call navigate', async () => {
+    const requestLogin = dms.addSession();
+    const originLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: {
+        href: 'http://localhost/login?target=%2Fodc_query',
+        hash: ''
+      }
+    });
+    useSearchParamsSpy.mockReturnValue([
+      new URLSearchParams({
+        target: encodeURIComponent('/odc_query')
+      })
+    ]);
+    requestGetOauth2Tip.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          enable_oauth2: false,
+          login_tip: 'Login no Oauth2'
+        }
+      })
+    );
+    requestGetLoginBasicConfig.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          login_button_text: '登录',
+          disable_user_pwd_login: false
+        }
+      })
+    );
+
+    const { baseElement } = customRender();
+    await act(async () => jest.advanceTimersByTime(0));
+    await act(async () => jest.advanceTimersByTime(3300));
+
+    fireEvent.change(getBySelector('#username', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.change(getBySelector('#password', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.click(screen.getByText('登 录'));
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(verifyUserLoginSpy).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(requestLogin).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(window.location.href).toBe('/odc_query');
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originLocation
+    });
+  });
+
+  it('keeps workbench hash and query when target is /odc_query/#/sqlworkspace?foo=bar and does not call navigate', async () => {
+    const requestLogin = dms.addSession();
+    const originLocation = window.location;
+    const workbenchTarget = '/odc_query/#/sqlworkspace?foo=bar';
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: {
+        href: `http://localhost/login?target=${encodeURIComponent(
+          workbenchTarget
+        )}`,
+        hash: ''
+      }
+    });
+    useSearchParamsSpy.mockReturnValue([
+      new URLSearchParams({
+        target: encodeURIComponent(workbenchTarget)
+      })
+    ]);
+    requestGetOauth2Tip.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          enable_oauth2: false,
+          login_tip: 'Login no Oauth2'
+        }
+      })
+    );
+    requestGetLoginBasicConfig.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          login_button_text: '登录',
+          disable_user_pwd_login: false
+        }
+      })
+    );
+
+    const { baseElement } = customRender();
+    await act(async () => jest.advanceTimersByTime(0));
+    await act(async () => jest.advanceTimersByTime(3300));
+
+    fireEvent.change(getBySelector('#username', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.change(getBySelector('#password', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.click(screen.getByText('登 录'));
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(verifyUserLoginSpy).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(requestLogin).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(window.location.href).toBe(workbenchTarget);
+    expect(window.location.href).toContain('#/sqlworkspace');
+    expect(window.location.href).toContain('foo=bar');
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originLocation
+    });
+  });
+
+  it('does not open external site with full page when target is //evil.com', async () => {
+    const requestLogin = dms.addSession();
+    const originLocation = window.location;
+    const loginHref = 'http://localhost/login?target=%2F%2Fevil.com';
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: {
+        href: loginHref,
+        hash: ''
+      }
+    });
+    useSearchParamsSpy.mockReturnValue([
+      new URLSearchParams({
+        target: encodeURIComponent('//evil.com')
+      })
+    ]);
+    requestGetOauth2Tip.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          enable_oauth2: false,
+          login_tip: 'Login no Oauth2'
+        }
+      })
+    );
+    requestGetLoginBasicConfig.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          login_button_text: '登录',
+          disable_user_pwd_login: false
+        }
+      })
+    );
+
+    const { baseElement } = customRender();
+    await act(async () => jest.advanceTimersByTime(0));
+    await act(async () => jest.advanceTimersByTime(3300));
+
+    fireEvent.change(getBySelector('#username', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.change(getBySelector('#password', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.click(screen.getByText('登 录'));
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(verifyUserLoginSpy).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(requestLogin).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(window.location.href).toBe(loginHref);
+    expect(window.location.href.startsWith('http://localhost/login')).toBe(
+      true
+    );
+    expect(window.location.href).not.toBe('//evil.com');
+    expect(window.location.href).not.toBe('http://evil.com');
+    expect(navigateSpy).toHaveBeenCalledWith(ROUTE_PATHS.BASE.HOME);
+    expect(navigateSpy).not.toHaveBeenCalledWith('//evil.com');
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originLocation
+    });
+  });
+
+  it('does not open external site with full page when target is https://evil.com/odc_query', async () => {
+    const requestLogin = dms.addSession();
+    const originLocation = window.location;
+    const illegalTarget = 'https://evil.com/odc_query';
+    const loginHref = `http://localhost/login?target=${encodeURIComponent(
+      illegalTarget
+    )}`;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: {
+        href: loginHref,
+        hash: ''
+      }
+    });
+    useSearchParamsSpy.mockReturnValue([
+      new URLSearchParams({
+        target: encodeURIComponent(illegalTarget)
+      })
+    ]);
+    requestGetOauth2Tip.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          enable_oauth2: false,
+          login_tip: 'Login no Oauth2'
+        }
+      })
+    );
+    requestGetLoginBasicConfig.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          login_button_text: '登录',
+          disable_user_pwd_login: false
+        }
+      })
+    );
+
+    const { baseElement } = customRender();
+    await act(async () => jest.advanceTimersByTime(0));
+    await act(async () => jest.advanceTimersByTime(3300));
+
+    fireEvent.change(getBySelector('#username', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.change(getBySelector('#password', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.click(screen.getByText('登 录'));
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(verifyUserLoginSpy).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(requestLogin).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(window.location.href).toBe(loginHref);
+    expect(window.location.href.startsWith('http://localhost/login')).toBe(
+      true
+    );
+    expect(window.location.href).not.toBe(illegalTarget);
+    expect(window.location.href).not.toBe('https://evil.com/odc_query');
+    expect(navigateSpy).toHaveBeenCalledWith(ROUTE_PATHS.BASE.HOME);
+    expect(navigateSpy).not.toHaveBeenCalledWith(illegalTarget);
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originLocation
+    });
+  });
+
+  const submitLoginWithTarget = async (target: string) => {
+    const requestLogin = dms.addSession();
+    const originLocation = window.location;
+    const loginHref = `http://localhost/login?target=${encodeURIComponent(
+      target
+    )}`;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: {
+        href: loginHref,
+        hash: ''
+      }
+    });
+    useSearchParamsSpy.mockReturnValue([
+      new URLSearchParams({
+        target: encodeURIComponent(target)
+      })
+    ]);
+    requestGetOauth2Tip.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          enable_oauth2: false,
+          login_tip: 'Login no Oauth2'
+        }
+      })
+    );
+    requestGetLoginBasicConfig.mockImplementation(() =>
+      createSpySuccessResponse({
+        data: {
+          login_button_text: '登录',
+          disable_user_pwd_login: false
+        }
+      })
+    );
+
+    const { baseElement } = customRender();
+    await act(async () => jest.advanceTimersByTime(0));
+    await act(async () => jest.advanceTimersByTime(3300));
+
+    fireEvent.change(getBySelector('#username', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.change(getBySelector('#password', baseElement), {
+      target: { value: 'admin' }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.click(screen.getByText('登 录'));
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(verifyUserLoginSpy).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(requestLogin).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(3000));
+    return { originLocation, loginHref };
+  };
+
+  const restoreWindowLocation = (originLocation: Location) => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originLocation
+    });
+  };
+
+  it('keeps navigate for ordinary DMS route /index1 and does not open /odc_query with full page', async () => {
+    const ordinaryTarget = '/index1';
+    const { originLocation, loginHref } = await submitLoginWithTarget(
+      ordinaryTarget
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(ordinaryTarget);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(loginHref);
+    expect(window.location.href).not.toBe('/odc_query');
+    restoreWindowLocation(originLocation);
+  });
+
+  it('keeps navigate for /sql_query and does not open /odc_query with full page', async () => {
+    const sqlQueryTarget = '/sql_query';
+    const { originLocation, loginHref } = await submitLoginWithTarget(
+      sqlQueryTarget
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(sqlQueryTarget);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(loginHref);
+    expect(window.location.href).not.toBe('/odc_query');
+    restoreWindowLocation(originLocation);
+  });
+
+  it('keeps CloudBeaver branch when path ends with cloud-beaver and does not open /odc_query with full page', async () => {
+    const cloudBeaverTarget = '/project/700300/cloud-beaver';
+    const { originLocation, loginHref } = await submitLoginWithTarget(
+      cloudBeaverTarget
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(
+      `${cloudBeaverTarget}?${OPEN_CLOUD_BEAVER_URL_PARAM_NAME}=true`
+    );
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(loginHref);
+    expect(window.location.href).not.toBe('/odc_query');
+    restoreWindowLocation(originLocation);
+  });
+
   it('should navigate to workbench when shouldNavigateToWorkbench is true', async () => {
     const requestLogin = dms.addSession();
     getSessionUserInfoAsyncSpy.mockImplementation(() => Promise.resolve(true));

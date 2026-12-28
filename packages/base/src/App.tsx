@@ -96,8 +96,11 @@ export const Wrapper: React.FC<{
   return <>{!initRenderApp && children}</>;
 };
 function App() {
+  const location = useLocation();
+  const isLoginPage = location.pathname === ROUTE_PATHS.BASE.LOGIN.index.path;
   const { isAfterLoggingIn } = useSelector((state: IReduxState) => ({
-    isAfterLoggingIn: !state.user.isLoggingIn && !!state.user.token
+    isAfterLoggingIn:
+      !state.user.isLoggingIn && !!state.user.token && !isLoginPage
   }));
   const dispatch = useDispatch();
   const { notificationContextHolder } = useNotificationContext();
@@ -316,7 +319,12 @@ function App() {
           <StyledEngineProvider injectFirst>
             <ThemeProvider theme={themeData}>
               {notificationContextHolder}
-              <EmptyBox if={isAfterLoggingIn} defaultNode={<>{elements}</>}>
+              <EmptyBox
+                if={isAfterLoggingIn}
+                defaultNode={
+                  <Suspense fallback={<HeaderProgress />}>{elements}</Suspense>
+                }
+              >
                 <ErrorBoundary>{body}</ErrorBoundary>
               </EmptyBox>
             </ThemeProvider>
