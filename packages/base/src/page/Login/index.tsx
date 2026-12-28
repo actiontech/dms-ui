@@ -9,10 +9,7 @@ import { LoginFormFieldValue, VerificationCodeFormFieldValue } from './types';
 import { useBoolean, useRequest } from 'ahooks';
 import useBrowserVersionTips from '../../hooks/useBrowserVersionTips';
 import { ResponseCode } from '@actiontech/dms-kit';
-import {
-  OPEN_CLOUD_BEAVER_URL_PARAM_NAME,
-  ROUTE_PATHS
-} from '@actiontech/dms-kit';
+import { ROUTE_PATHS } from '@actiontech/dms-kit';
 import LoginForm from './components/LoginForm';
 import VerificationCodeForm from './components/VerificationCodeForm';
 import OAuth2LoginForm from './components/OAuth2LoginForm';
@@ -20,6 +17,7 @@ import { DmsApi } from '@actiontech/shared/lib/api';
 import { useState, useMemo, useEffect } from 'react';
 import useSessionUser from '../../hooks/useSessionUser';
 import useNavigateToWorkbench from '../../hooks/useNavigateToWorkbench';
+import { navigateAfterLoginSuccess } from './loginReturnTarget';
 
 const Login = () => {
   const { t } = useTranslation();
@@ -112,19 +110,7 @@ const Login = () => {
               const encodedTarget = extractQueries(
                 ROUTE_PATHS.BASE.LOGIN.index
               )?.target;
-              if (encodedTarget) {
-                const decoded = decodeURIComponent(encodedTarget);
-                const [path, targetParams] = decoded.split('?');
-                if (targetParams) {
-                  navigate(`${path}?${targetParams}`);
-                } else if (path.endsWith('cloud-beaver')) {
-                  navigate(`${path}?${OPEN_CLOUD_BEAVER_URL_PARAM_NAME}=true`);
-                } else {
-                  navigate(path);
-                }
-              } else {
-                navigate(ROUTE_PATHS.BASE.HOME);
-              }
+              navigateAfterLoginSuccess(encodedTarget, navigate);
               dispatch(updateIsLoggingIn(false));
             }
           });
