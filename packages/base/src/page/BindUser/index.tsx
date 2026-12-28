@@ -21,12 +21,10 @@ import EmitterKey from '@actiontech/dms-kit/es/data/EmitterKey';
 import useBrowserVersionTips from '../../hooks/useBrowserVersionTips';
 import { LockFilled, UserFilled } from '@actiontech/icons';
 import useThemeStyleData from '../../hooks/useThemeStyleData';
-import {
-  OPEN_CLOUD_BEAVER_URL_PARAM_NAME,
-  ROUTE_PATHS
-} from '@actiontech/dms-kit';
+import { ROUTE_PATHS } from '@actiontech/dms-kit';
 import useSessionUser from '../../hooks/useSessionUser';
 import useNavigateToWorkbench from '../../hooks/useNavigateToWorkbench';
+import { navigateAfterLoginSuccess } from '../Login/loginReturnTarget';
 const BindUser = () => {
   const navigate = useTypedNavigate();
   const { baseTheme } = useThemeStyleData();
@@ -72,20 +70,7 @@ const BindUser = () => {
         });
         // #endif
       } else {
-        const encodedTarget = urlParams?.target;
-        if (encodedTarget) {
-          const decoded = decodeURIComponent(encodedTarget);
-          const [path, targetParams] = decoded.split('?');
-          if (targetParams) {
-            navigate(`${path}?${targetParams}`);
-          } else if (path.endsWith('cloud-beaver')) {
-            navigate(`${path}?${OPEN_CLOUD_BEAVER_URL_PARAM_NAME}=true`);
-          } else {
-            navigate(path);
-          }
-        } else {
-          navigate(ROUTE_PATHS.BASE.HOME);
-        }
+        navigateAfterLoginSuccess(urlParams?.target, navigate);
         dispatch(updateIsLoggingIn(false));
       }
     });

@@ -6,7 +6,10 @@ import dms from '@actiontech/shared/lib/testUtil/mockApi/base/global';
 import { getBySelector } from '@actiontech/shared/lib/testUtil/customQuery';
 import { eventEmitter } from '@actiontech/dms-kit/es/utils/EventEmitter';
 import EmitterKey from '@actiontech/dms-kit/es/data/EmitterKey';
-import { ROUTE_PATHS } from '@actiontech/dms-kit';
+import {
+  OPEN_CLOUD_BEAVER_URL_PARAM_NAME,
+  ROUTE_PATHS
+} from '@actiontech/dms-kit';
 
 import BindUser from '.';
 import { mockUseSessionUser } from '../../testUtils/mockHooks/mockUseSessionUser';
@@ -31,9 +34,41 @@ describe('page/BindUser-ee', () => {
   const navigateToWorkbenchAsyncSpy = jest.fn(() => Promise.resolve(undefined));
   const getAvailabilityZoneTipsAsyncSpy = jest.fn(() => Promise.resolve([]));
 
+  const originLocation = window.location;
+
   const customRender = (path = '/user/bind') => {
     return baseSuperRender(<BindUser />, undefined, {
       routerProps: { initialEntries: [path] }
+    });
+  };
+
+  const fillBindFormAndSubmit = async (baseElement: HTMLElement) => {
+    fireEvent.change(getBySelector('#username', baseElement), {
+      target: {
+        value: 'oauth2_admin'
+      }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    fireEvent.change(getBySelector('#password', baseElement), {
+      target: {
+        value: 'oauth2_admin'
+      }
+    });
+    await act(async () => jest.advanceTimersByTime(300));
+    await act(async () => {
+      fireEvent.click(getBySelector('.login-btn', baseElement));
+      await act(async () => jest.advanceTimersByTime(300));
+    });
+  };
+
+  const mockBindPageLocation = (search: string) => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: {
+        href: `http://localhost/user/bind?${search}`,
+        hash: ''
+      }
     });
   };
 
@@ -63,6 +98,11 @@ describe('page/BindUser-ee', () => {
   });
 
   afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      writable: true,
+      value: originLocation
+    });
     jest.useRealTimers();
     jest.clearAllMocks();
     cleanup();
@@ -325,6 +365,92 @@ describe('page/BindUser-ee', () => {
         '/cloud-beaver?open_cloud_beaver=true'
       );
     });
+
+    it('opens workbench with full page when target is /odc_query and does not call navigate', async () => {
+      const workbenchTarget = '/odc_query';
+      const search = `oauth2_token=oauth2_token_val&refresh_token=id_token_val&target=${encodeURIComponent(
+        workbenchTarget
+      )}`;
+      mockBindPageLocation(search);
+      const requestFn = dms.bindUser();
+      const { baseElement } = customRender(`/user/bind?${search}`);
+      await act(async () => jest.advanceTimersByTime(300));
+
+      await fillBindFormAndSubmit(baseElement);
+      await act(async () => jest.advanceTimersByTime(3000));
+      expect(requestFn).toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(window.location.href).toBe(workbenchTarget);
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps workbench hash and query when target is /odc_query/#/sqlworkspace?foo=bar and does not call navigate', async () => {
+      const workbenchTarget = '/odc_query/#/sqlworkspace?foo=bar';
+      const search = `oauth2_token=oauth2_token_val&refresh_token=id_token_val&target=${encodeURIComponent(
+        workbenchTarget
+      )}`;
+      mockBindPageLocation(search);
+      const requestFn = dms.bindUser();
+      const { baseElement } = customRender(`/user/bind?${search}`);
+      await act(async () => jest.advanceTimersByTime(300));
+
+      await fillBindFormAndSubmit(baseElement);
+      await act(async () => jest.advanceTimersByTime(3000));
+      expect(requestFn).toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(window.location.href).toBe(workbenchTarget);
+      expect(window.location.href).toContain('#/sqlworkspace');
+      expect(window.location.href).toContain('foo=bar');
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not open external site with full page when target is //evil.com', async () => {
+      const illegalTarget = '//evil.com';
+      const search = `oauth2_token=oauth2_token_val&refresh_token=id_token_val&target=${encodeURIComponent(
+        illegalTarget
+      )}`;
+      const bindHref = `http://localhost/user/bind?${search}`;
+      mockBindPageLocation(search);
+      const requestFn = dms.bindUser();
+      const { baseElement } = customRender(`/user/bind?${search}`);
+      await act(async () => jest.advanceTimersByTime(300));
+
+      await fillBindFormAndSubmit(baseElement);
+      await act(async () => jest.advanceTimersByTime(3000));
+      expect(requestFn).toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(window.location.href).toBe(bindHref);
+      expect(
+        window.location.href.startsWith('http://localhost/user/bind')
+      ).toBe(true);
+      expect(window.location.href).not.toBe(illegalTarget);
+      expect(navigateSpy).toHaveBeenCalledWith(ROUTE_PATHS.BASE.HOME);
+      expect(navigateSpy).not.toHaveBeenCalledWith(illegalTarget);
+    });
+
+    it('does not open external site with full page when target is https://evil.com/odc_query', async () => {
+      const illegalTarget = 'https://evil.com/odc_query';
+      const search = `oauth2_token=oauth2_token_val&refresh_token=id_token_val&target=${encodeURIComponent(
+        illegalTarget
+      )}`;
+      const bindHref = `http://localhost/user/bind?${search}`;
+      mockBindPageLocation(search);
+      const requestFn = dms.bindUser();
+      const { baseElement } = customRender(`/user/bind?${search}`);
+      await act(async () => jest.advanceTimersByTime(300));
+
+      await fillBindFormAndSubmit(baseElement);
+      await act(async () => jest.advanceTimersByTime(3000));
+      expect(requestFn).toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(300));
+      expect(window.location.href).toBe(bindHref);
+      expect(
+        window.location.href.startsWith('http://localhost/user/bind')
+      ).toBe(true);
+      expect(window.location.href).not.toBe(illegalTarget);
+      expect(navigateSpy).toHaveBeenCalledWith(ROUTE_PATHS.BASE.HOME);
+      expect(navigateSpy).not.toHaveBeenCalledWith(illegalTarget);
+    });
   });
 
   describe('render url have search val', () => {
@@ -427,6 +553,164 @@ describe('page/BindUser-ee', () => {
     expect(getSessionUserInfoAsyncSpy).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith('/project/test');
+  });
+
+  it('opens workbench with full page when user_exist is true and target is /odc_query', async () => {
+    const workbenchTarget = '/odc_query';
+    const search = `dms_token=oauth2_token_val&user_exist=true&refresh_token=id_token_val&target=${encodeURIComponent(
+      workbenchTarget
+    )}`;
+    mockBindPageLocation(search);
+    customRender(`/user/bind?${search}`);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(dispatchSpy).toHaveBeenCalledTimes(3);
+    expect(getSessionUserInfoAsyncSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(workbenchTarget);
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps workbench hash and query when user_exist is true and target is /odc_query/#/sqlworkspace?foo=bar', async () => {
+    const workbenchTarget = '/odc_query/#/sqlworkspace?foo=bar';
+    const search = `dms_token=oauth2_token_val&user_exist=true&refresh_token=id_token_val&target=${encodeURIComponent(
+      workbenchTarget
+    )}`;
+    mockBindPageLocation(search);
+    customRender(`/user/bind?${search}`);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(window.location.href).toBe(workbenchTarget);
+    expect(window.location.href).toContain('#/sqlworkspace');
+    expect(window.location.href).toContain('foo=bar');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not open external site with full page when user_exist is true and target is //evil.com', async () => {
+    const illegalTarget = '//evil.com';
+    const search = `dms_token=oauth2_token_val&user_exist=true&refresh_token=id_token_val&target=${encodeURIComponent(
+      illegalTarget
+    )}`;
+    const bindHref = `http://localhost/user/bind?${search}`;
+    mockBindPageLocation(search);
+    customRender(`/user/bind?${search}`);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(dispatchSpy).toHaveBeenCalledTimes(3);
+    expect(getSessionUserInfoAsyncSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href.startsWith('http://localhost/user/bind')).toBe(
+      true
+    );
+    expect(window.location.href).not.toBe(illegalTarget);
+    expect(navigateSpy).toHaveBeenCalledWith(ROUTE_PATHS.BASE.HOME);
+    expect(navigateSpy).not.toHaveBeenCalledWith(illegalTarget);
+  });
+
+  it('does not open external site with full page when user_exist is true and target is https://evil.com/odc_query', async () => {
+    const illegalTarget = 'https://evil.com/odc_query';
+    const search = `dms_token=oauth2_token_val&user_exist=true&refresh_token=id_token_val&target=${encodeURIComponent(
+      illegalTarget
+    )}`;
+    const bindHref = `http://localhost/user/bind?${search}`;
+    mockBindPageLocation(search);
+    customRender(`/user/bind?${search}`);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(dispatchSpy).toHaveBeenCalledTimes(3);
+    expect(getSessionUserInfoAsyncSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href.startsWith('http://localhost/user/bind')).toBe(
+      true
+    );
+    expect(window.location.href).not.toBe(illegalTarget);
+    expect(navigateSpy).toHaveBeenCalledWith(ROUTE_PATHS.BASE.HOME);
+    expect(navigateSpy).not.toHaveBeenCalledWith(illegalTarget);
+  });
+
+  const submitBindWithTarget = async (target: string) => {
+    const search = `oauth2_token=oauth2_token_val&refresh_token=id_token_val&target=${encodeURIComponent(
+      target
+    )}`;
+    mockBindPageLocation(search);
+    const requestFn = dms.bindUser();
+    const { baseElement } = customRender(`/user/bind?${search}`);
+    await act(async () => jest.advanceTimersByTime(300));
+    await fillBindFormAndSubmit(baseElement);
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(requestFn).toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(300));
+    return { search, bindHref: `http://localhost/user/bind?${search}` };
+  };
+
+  const enterBindWithExistingUserAndTarget = async (target: string) => {
+    const search = `dms_token=oauth2_token_val&user_exist=true&refresh_token=id_token_val&target=${encodeURIComponent(
+      target
+    )}`;
+    mockBindPageLocation(search);
+    customRender(`/user/bind?${search}`);
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(getSessionUserInfoAsyncSpy).toHaveBeenCalledTimes(1);
+    return { search, bindHref: `http://localhost/user/bind?${search}` };
+  };
+
+  it('keeps navigate for ordinary DMS route /project/test and does not open /odc_query with full page', async () => {
+    const ordinaryTarget = '/project/test';
+    const { bindHref } = await submitBindWithTarget(ordinaryTarget);
+    expect(navigateSpy).toHaveBeenCalledWith(ordinaryTarget);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href).not.toBe('/odc_query');
+  });
+
+  it('keeps navigate for /sql_query and does not open /odc_query with full page', async () => {
+    const sqlQueryTarget = '/sql_query';
+    const { bindHref } = await submitBindWithTarget(sqlQueryTarget);
+    expect(navigateSpy).toHaveBeenCalledWith(sqlQueryTarget);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href).not.toBe('/odc_query');
+  });
+
+  it('keeps CloudBeaver branch when path ends with cloud-beaver and does not open /odc_query with full page', async () => {
+    const cloudBeaverTarget = '/cloud-beaver';
+    const { bindHref } = await submitBindWithTarget(cloudBeaverTarget);
+    expect(navigateSpy).toHaveBeenCalledWith(
+      `${cloudBeaverTarget}?${OPEN_CLOUD_BEAVER_URL_PARAM_NAME}=true`
+    );
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href).not.toBe('/odc_query');
+  });
+
+  it('keeps navigate for ordinary DMS route /project/test when user_exist is true and does not open /odc_query with full page', async () => {
+    const ordinaryTarget = '/project/test';
+    const { bindHref } = await enterBindWithExistingUserAndTarget(
+      ordinaryTarget
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(ordinaryTarget);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href).not.toBe('/odc_query');
+  });
+
+  it('keeps navigate for /sql_query when user_exist is true and does not open /odc_query with full page', async () => {
+    const sqlQueryTarget = '/sql_query';
+    const { bindHref } = await enterBindWithExistingUserAndTarget(
+      sqlQueryTarget
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(sqlQueryTarget);
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href).not.toBe('/odc_query');
+  });
+
+  it('keeps CloudBeaver branch when user_exist is true and path ends with cloud-beaver and does not open /odc_query with full page', async () => {
+    const cloudBeaverTarget = '/cloud-beaver';
+    const { bindHref } = await enterBindWithExistingUserAndTarget(
+      cloudBeaverTarget
+    );
+    expect(navigateSpy).toHaveBeenCalledWith(
+      `${cloudBeaverTarget}?${OPEN_CLOUD_BEAVER_URL_PARAM_NAME}=true`
+    );
+    expect(navigateSpy).not.toHaveBeenCalledWith('/odc_query');
+    expect(window.location.href).toBe(bindHref);
+    expect(window.location.href).not.toBe('/odc_query');
   });
 
   it('render login snap when current browser is not chrome', async () => {
